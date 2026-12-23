@@ -1,0 +1,15 @@
+[project]
+name = "agent-web"
+version = "0.1.0"
+requires-python = ">=3.9"
+dependencies = [
+    "agent-core",
+    "agent-tools",
+    "fastapi>=0.115,<1",
+    "pydantic>=2,<3",
+    "uvicorn>=0.30,<1",
+]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.15"]
+build-backend = "uv_build"

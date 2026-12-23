@@ -1,0 +1,147 @@
+:root {
+  font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #202036;
+  --ink: #6550db;
+  --line: #e6e6ef;
+  --muted: #71758a;
+}
+* { box-sizing: border-box }
+body { margin: 0 }
+.playground {
+  min-height: 100vh; min-height: 100dvh;
+  display: flex; flex-direction: column;
+  background: radial-gradient(ellipse at 53% 39%, #f1efff, transparent 53%),
+              linear-gradient(115deg, #fafbff, #fdfcff 54%, #f8faff) fixed;
+}
+button, textarea, input { font: inherit; color: inherit }
+button {
+  display: inline-flex; gap: 8px; align-items: center; justify-content: center;
+  border: none; background: none; cursor: pointer; padding: 0;
+  transition: background .18s, box-shadow .18s, transform .18s, border-color .18s;
+}
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #ad9dff; outline-offset: 3px }
+svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8 }
+header, .brand, nav, #status, .toolbar, .model, label, footer, .dialog-heading { display: flex; align-items: center }
+header {
+  min-height: 72px; padding: 0 clamp(20px, 3.4vw, 64px);
+  justify-content: space-between; border-bottom: 1px solid var(--line); background: #ffffffeb;
+}
+.brand { gap: 11px; font-size: 21px; letter-spacing: -.6px; font-weight: 700 }
+nav { gap: 16px; font-size: 14px; color: #48485e }
+nav button, #close { padding: 8px 12px; border-radius: 10px; font-weight: 500 }
+nav button:hover, #close:hover { background: #f2f1fa }
+#reset { border: 1px solid #dddde8; padding: 7px 14px; box-shadow: 0 1px 3px #25244009 }
+#status { color: var(--muted); font-size: 13px; gap: 9px }
+#status::before { content: ""; width: 7px; height: 7px; background: #df974d; border-radius: 50% }
+#status.online::before { background: #1eb980; box-shadow: 0 0 0 4px #e6f8f1 }
+#status::after { content: ""; margin-left: 16px; height: 18px; border-right: 1px solid var(--line) }
+
+main {
+  flex: 1; width: min(800px, 100% - 48px); margin: auto;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 32px 0 clamp(40px, 9vh, 100px);
+}
+#welcome { text-align: center; margin-bottom: 34px }
+#welcome img { vertical-align: bottom; margin-bottom: 12px }
+h1 { font-size: clamp(32px, 4vw, 42px); font-weight: 650; line-height: 1.32; margin: 0; letter-spacing: -.03em }
+h1 span { color: var(--ink); background: linear-gradient(115deg, #6055e4, #9857ee); background-clip: text; -webkit-text-fill-color: transparent }
+#welcome p { margin: 12px 0 0; color: var(--muted); font-size: 16px }
+#composer {
+  background: white; border: 1px solid #d9d6ee; border-radius: 23px;
+  padding: 20px 18px 16px 22px;
+  box-shadow: 0 12px 36px #4744820c, 0 3px 9px #51428408;
+  transition: box-shadow .2s, border-color .2s;
+}
+#composer:focus-within { border-color: #a793f6; box-shadow: 0 0 0 3px #8663ff10, 0 10px 36px #5849aa10 }
+textarea {
+  display: block; width: 100%; border: none; padding: 0;
+  resize: none; outline: none; font-size: 16px; line-height: 1.6; max-height: 24vh; min-height: 3.7em;
+}
+textarea::placeholder { color: #989aab }
+.toolbar { margin-top: 11px; gap: 17px; font-size: 13px; color: #65677e }
+.model, label { gap: 8px }
+.model { color: #6656be; font-weight: 500 }
+.model::after { content: ""; height: 15px; margin-left: 9px; border-right: 1px solid var(--line) }
+label, input { cursor: pointer }
+input {
+  appearance: none; margin: 0; padding: 3px; width: 30px; background: #bec0cf;
+  border-radius: 12px; transition: background .2s;
+}
+input::before { content: ""; display: block; width: 12px; height: 12px; border-radius: 50%; background: white; transition: transform .2s }
+input:checked { background: #7860ef }
+input:checked::before { transform: translateX(12px) }
+#send { margin-left: auto; width: 42px; height: 42px; border-radius: 14px; color: white; background: #694de9 }
+#send svg { width: 23px; height: 23px; stroke-width: 2.2 }
+#send:disabled { background: #a79bef; cursor: default }
+#send:enabled:hover { background: #5436d8 }
+#send.stop svg { display: none }
+#send.stop::before { content: ""; background: white; width: 14px; height: 14px; border-radius: 3px }
+
+#examples { margin-top: 20px; display: grid; gap: 14px; grid-template-columns: repeat(3, 1fr) }
+#examples button {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 10px; justify-items: start;
+  text-align: left; padding: 18px 19px; border-radius: 17px; border: 1px solid var(--line);
+  background: #ffffffd6; box-shadow: 0 2px 5px #3b327204;
+}
+#examples button:hover { transform: translateY(-2px); border-color: #c4b9f8; box-shadow: 0 6px 18px #55469b0d }
+#examples button::after { grid-area: 1 / 3; content: "↗"; color: #a3a3b6; font: 19px Arial, sans-serif }
+.icon { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 10px }
+.icon svg { width: 20px; height: 20px; stroke-width: 2 }
+.purple { color: #7551e8; background: #f0ebff }
+.blue { color: #3c80eb; background: #e9f2ff }
+.orange { color: #e78834; background: #fff2e3 }
+strong { font-size: 15px; font-weight: 600 }
+.question { grid-column: 1 / -1; color: var(--muted); font-size: 14px }
+footer { justify-content: center; gap: 6px; padding: 16px 0 24px; color: #888ba0; font-size: 12px }
+footer svg { width: 15px; height: 15px }
+
+.chatting { height: 100vh; height: 100dvh }
+.chatting main { min-height: 0; padding: 0 }
+.chatting #messages { flex: 1; overflow-y: auto; padding: 22px 0 0; margin: 0 0 14px }
+.chatting #composer { flex-shrink: 0 }
+.user, .answer, pre { overflow-wrap: anywhere; white-space: pre-wrap }
+.user { margin: 12px 0 26px auto; padding: 12px 18px; max-width: 85%; width: fit-content; background: #eae6ff; border-radius: 18px 18px 4px 18px }
+article { margin-bottom: 30px; padding-left: 46px }
+article::before { content: ""; float: left; width: 34px; height: 34px; margin-left: -46px; background: url(./assets/logo.svg) center / contain no-repeat }
+article strong { line-height: 34px }
+.answer { margin: 8px 0; line-height: 1.9; font-size: 16px }
+.answer:empty::after { content: "正在生成…"; color: var(--muted) }
+details { margin-top: 10px; background: #ffffffce; border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 14px }
+summary { cursor: pointer; color: var(--ink) }
+pre { font: 13px/1.65 ui-monospace, monospace; margin: 8px 0 }
+dialog { color: inherit; border: none; padding: 0; border-radius: 20px; width: min(590px, 94vw); box-shadow: 0 18px 60px #1b123023 }
+dialog::backdrop { background: #1b153446; backdrop-filter: blur(3px) }
+.dialog-heading { padding: 15px 16px 15px 24px; justify-content: space-between; border-bottom: 1px solid var(--line) }
+h2 { font-size: 18px; margin: 0 }
+#events { max-height: 65vh; overflow-y: auto; list-style: none; margin: 0; padding: 8px 24px }
+#events:empty::before { content: "发送问题后，这里会显示每一步的事件和内容。"; display: block; padding: 36px 0; text-align: center; color: var(--muted) }
+li { padding: 10px 0; font-size: 13px; color: var(--ink); font-weight: 600 }
+li + li { border-top: 1px solid var(--line) }
+li pre { color: #414354; font-weight: normal; margin-bottom: 0 }
+
+@media (max-width: 700px) {
+  header { min-height: 60px; padding: 0 16px }
+  .brand { font-size: 17px; gap: 7px }
+  .brand img { width: 30px; height: 30px }
+  nav { gap: 4px; font-size: 13px }
+  nav button, #reset { gap: 4px; padding: 6px 8px }
+  #status { display: none }
+  main { width: calc(100% - 32px); padding: 22px 0 }
+  #welcome { margin-bottom: 23px }
+  #welcome img { width: 158px; height: auto; margin-bottom: 4px }
+  #welcome p { font-size: 14px; margin-top: 8px; text-wrap: balance }
+  #composer { padding: 15px; border-radius: 18px }
+  .toolbar { gap: 10px; font-size: 12px; margin-top: 6px }
+  .model::after { margin-left: 2px }
+  #send { width: 37px; height: 37px; border-radius: 12px }
+  #examples { grid-template-columns: 1fr; margin-top: 14px; gap: 9px }
+  #examples button { padding: 12px 14px; border-radius: 14px }
+  #examples strong { display: none }
+  .question { grid-area: 1 / 2; color: #434357 }
+  footer { padding: 10px 0 16px }
+}
+@media (max-height: 720px) and (min-width: 701px) {
+  main { padding: 16px 0 }
+  #welcome img { height: 105px; width: auto; margin-bottom: 4px }
+  #welcome { margin-bottom: 22px }
+}
