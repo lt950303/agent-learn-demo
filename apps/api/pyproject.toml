@@ -1,5 +1,5 @@
 [project]
-name = "agent-web"
+name = "agent-api"
 version = "0.1.0"
 requires-python = ">=3.9"
 dependencies = [
@@ -13,3 +13,7 @@ dependencies = [
 [build-system]
 requires = ["uv_build>=0.8,<0.15"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+module-name = "src"

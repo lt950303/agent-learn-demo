@@ -9,9 +9,9 @@ resolution-markers = [
 
 [manifest]
 members = [
+    "agent-api",
     "agent-core",
     "agent-tools",
-    "agent-web",
     "llm-gateway",
 ]
 
@@ -19,23 +19,7 @@ members = [
 dev = [{ name = "httpx", specifier = ">=0.27,<1" }]
 
 [[package]]
-name = "agent-core"
-version = "0.1.0"
-source = { editable = "packages/agent-core" }
-dependencies = [
-    { name = "llm-gateway" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "llm-gateway", editable = "packages/llm-gateway" }]
-
-[[package]]
-name = "agent-tools"
-version = "0.1.0"
-source = { editable = "packages/agent-tools" }
-
-[[package]]
-name = "agent-web"
+name = "agent-api"
 version = "0.1.0"
 source = { editable = "apps/api" }
 dependencies = [
@@ -59,6 +43,22 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "uvicorn", specifier = ">=0.30,<1" },
 ]
+
+[[package]]
+name = "agent-core"
+version = "0.1.0"
+source = { editable = "packages/agent-core" }
+dependencies = [
+    { name = "llm-gateway" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "llm-gateway", editable = "packages/llm-gateway" }]
+
+[[package]]
+name = "agent-tools"
+version = "0.1.0"
+source = { editable = "packages/agent-tools" }
 
 [[package]]
 name = "annotated-doc"

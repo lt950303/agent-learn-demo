@@ -9,7 +9,7 @@
 **终端一 · FastAPI**
 
 ```sh
-.venv/bin/python -m uvicorn agent_web.main:app --reload --reload-dir apps/api --reload-dir packages
+.venv/bin/python -m uvicorn src.main:app --reload --reload-dir apps/api --reload-dir packages
 ```
 
 **终端二 · Vite**
@@ -24,13 +24,19 @@ npm --prefix apps/web run dev
 
 演示按关键词选择固定回复，只能解读指定示例、分两段输出「已退款」和介绍 Agent。工具只允许读取根目录的 `hello.py`，不会执行脚本。对话与事件日志仅在当前页面保留，每次请求独立处理，刷新或点击「新对话」即可清空。
 
+### 模型密钥与请求地址（可选）
+
+如果还没有 `apps/api/.env`，将 [apps/api/.env.example](apps/api/.env.example) 复制为 `apps/api/.env`。只在本地文件中填写 `OPENAI_API_KEY` 或 `DEEPSEEK_API_KEY`。Git 已忽略该文件。
+
+`OPENAI_BASE_URL` 和 `DEEPSEEK_BASE_URL` 预填了官方基础地址。使用自建网关时，替换对应的基础地址即可，无需追加 `/responses` 或 `/chat/completions`。当前离线演示不会读取这些配置或调用真实模型。
+
 ## 构建后用一个服务运行
 
 先构建 React 页面，再启动 FastAPI。已在运行的后端若启动时没有构建产物，需要重启一次。
 
 ```sh
 npm --prefix apps/web run build
-.venv/bin/python -m uvicorn agent_web.main:app --host 127.0.0.1 --port 8000
+.venv/bin/python -m uvicorn src.main:app --host 127.0.0.1 --port 8000
 ```
 
 打开 [Agent Lab 构建版](http://127.0.0.1:8000/)。FastAPI 会从 `apps/web/dist` 提供页面和静态资源，此时可以关闭 Vite。修改前端后，重新构建即可更新这个页面。
@@ -59,11 +65,23 @@ npm --prefix apps/web ci
 | 目录 | 职责 |
 | --- | --- |
 | [apps/web](apps/web/src/App.tsx) | React 对话界面、事件日志和 [SSE 客户端](apps/web/src/api.ts) |
-| [apps/api](apps/api/src/agent_web/main.py) | FastAPI 组装模型与工具，提供健康检查、对话 API 和已构建的页面 |
+| [apps/api](apps/api/src/main.py) | 组装 FastAPI 应用，注册接口并挂载已构建的页面 |
 | [packages/agent-core](packages/agent-core/src/agent_core/__init__.py) | 消费模型事件，按需调用注入的只读工具，将结果交给下一次模型调用 |
 | [packages/llm-gateway](packages/llm-gateway/src/llm_gateway/__init__.py) | 用异步生成器模拟单次模型调用 |
 | [packages/agent-tools](packages/agent-tools/src/agent_tools/__init__.py) | 限制读取的文件和内容大小 |
 | [tests](tests/) | 模型、工具调用流程和 Web 接口测试 |
+
+### 后端分层
+
+后端源码位于 [apps/api/src](apps/api/src)。沿着一次对话请求可以依次阅读下面几个模块。
+
+1. [api/router.py](apps/api/src/api/router.py) 注册路由，[api/chat.py](apps/api/src/api/chat.py) 处理 HTTP 请求，选择 JSON 或 SSE 响应。
+2. [schemas/chat.py](apps/api/src/schemas/chat.py) 用 Pydantic 定义请求、单条事件和完整响应，校验字段与取值。
+3. [services/chat.py](apps/api/src/services/chat.py) 调用 `agent_core` 并注入只读工具。两种响应共用同一条事件流，完整回复只拼接 `delta` 事件的文本。
+
+[core/config.py](apps/api/src/core/config.py) 集中管理应用名称、接口前缀和前端构建目录。[playground.py](apps/api/src/playground.py) 在 API 路由注册后挂载静态页面。
+
+### 演示接口
 
 `GET /api/health` 检查服务状态。`POST /api/chat` 接收以下 JSON 请求。
 
