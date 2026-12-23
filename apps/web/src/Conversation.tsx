@@ -2,21 +2,15 @@ import { Fragment, useLayoutEffect, useRef } from 'react'
 import type { Turn } from './useChat'
 
 function Reply({ events }: Pick<Turn, 'events'>) {
-  const tool = events.find(event => event.type === 'tool')
-  const result = events.find(event => event.type === 'result')
   const answer = events.filter(event => event.type === 'delta').map(event => event.text).join('')
   const notice = events.find(event => event.type === 'error' || event.type === 'cancel')
 
   return (
     <article>
-      <strong>Agent</strong>
-      {tool && (result || !notice) && (
-        <details>
-          <summary>{result ? `已读取 ${tool.text} · 查看源码` : `正在读取 ${tool.text}`}</summary>
-          {result && <pre>{result.text}</pre>}
-        </details>
-      )}
-      <p className="answer">{answer}{notice?.text}</p>
+      <strong>DeepSeek</strong>
+      {events.length === 0 && <p className="notice">正在生成…</p>}
+      {answer && <p className="answer">{answer}</p>}
+      {notice && <p className="notice">{notice.text}</p>}
     </article>
   )
 }
@@ -52,8 +46,7 @@ export function Messages({ turns }: { turns: Turn[] }) {
 }
 
 const labels = {
-  tool: '调用工具', result: '工具返回', delta: '回复片段',
-  done: '回复完成', error: '运行失败', cancel: '已停止',
+  delta: '回复片段', done: '回复完成', error: '运行失败', cancel: '已停止',
 }
 
 export function EventLog({ turns, onClose }: { turns: Turn[]; onClose: () => void }) {
@@ -76,7 +69,7 @@ export function EventLog({ turns, onClose }: { turns: Turn[]; onClose: () => voi
       <ol id="events" ref={list}>
         {turns.map(({ prompt, events }, index) => (
           <Fragment key={index}>
-            <li>用户提问 · prompt<pre>{prompt}</pre></li>
+            <li>用户提问 · message<pre>{prompt}</pre></li>
             {events.map(({ type, text }, eventIndex) => (
               <li key={eventIndex}>
                 {labels[type]} · {type}

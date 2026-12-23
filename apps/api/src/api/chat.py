@@ -1,4 +1,3 @@
-import asyncio
 from typing import AsyncIterator, Union
 
 from fastapi import APIRouter
@@ -12,9 +11,6 @@ router = APIRouter(tags=["chat"])
 
 async def _sse_frames(events: AsyncIterator[ChatEvent]) -> AsyncIterator[str]:
     async for event in events:
-        # Pace the offline demo only when streaming to the browser.
-        if event.type in ("result", "delta"):
-            await asyncio.sleep(0.3)
         yield f"data: {event.model_dump_json()}\n\n"
 
 
@@ -24,10 +20,12 @@ async def _sse_frames(events: AsyncIterator[ChatEvent]) -> AsyncIterator[str]:
     responses={200: {"content": {"text/event-stream": {"schema": {"type": "string"}}}}},
 )
 async def chat(request: ChatRequest) -> Union[ChatResponse, StreamingResponse]:
+    """Send one message to DeepSeek and stream text deltas by default."""
+    events = chat_events(request.message)
     if not request.stream:
-        return await complete_chat(request.prompt)
+        return await complete_chat(events)
     return StreamingResponse(
-        _sse_frames(chat_events(request.prompt)),
+        _sse_frames(events),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )

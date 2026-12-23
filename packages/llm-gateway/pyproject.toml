@@ -2,6 +2,7 @@
 name = "llm-gateway"
 version = "0.1.0"
 requires-python = ">=3.9"
+dependencies = ["httpx>=0.27,<1"]
 
 [build-system]
 requires = ["uv_build>=0.8,<0.15"]

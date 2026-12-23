@@ -1,5 +1,5 @@
 export type ChatEvent = {
-  type: 'tool' | 'result' | 'delta' | 'done' | 'error'
+  type: 'delta' | 'done' | 'error'
   text: string
 }
 
@@ -39,14 +39,14 @@ async function* readSse(response: Response): AsyncGenerator<ChatEvent> {
 }
 
 export async function* requestChat(
-  prompt: string,
+  message: string,
   stream: boolean,
   signal: AbortSignal,
 ): AsyncGenerator<ChatEvent> {
-  const response = await fetch('/api/chat', {
+  const response = await fetch('/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prompt, stream }),
+    body: JSON.stringify({ message, stream }),
     signal,
   })
   if (!response.ok) throw new Error(`对话请求失败 (${response.status})`)

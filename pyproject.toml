@@ -2,8 +2,6 @@
 members = ["apps/api", "packages/*"]
 
 [tool.uv.sources]
-agent-core = { workspace = true }
-agent-tools = { workspace = true }
 llm-gateway = { workspace = true }
 
 [dependency-groups]

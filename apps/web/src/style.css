@@ -19,7 +19,7 @@ button {
   border: none; background: none; cursor: pointer; padding: 0;
   transition: background .18s, box-shadow .18s, transform .18s, border-color .18s;
 }
-button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #ad9dff; outline-offset: 3px }
+button:focus-visible, input:focus-visible { outline: 3px solid #ad9dff; outline-offset: 3px }
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8 }
 header, .brand, nav, #status, .toolbar, .model, label, footer, .dialog-heading { display: flex; align-items: center }
 header {
@@ -105,9 +105,7 @@ article { margin-bottom: 30px; padding-left: 46px }
 article::before { content: ""; float: left; width: 34px; height: 34px; margin-left: -46px; background: url(./assets/logo.svg) center / contain no-repeat }
 article strong { line-height: 34px }
 .answer { margin: 8px 0; line-height: 1.9; font-size: 16px }
-.answer:empty::after { content: "正在生成…"; color: var(--muted) }
-details { margin-top: 10px; background: #ffffffce; border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 14px }
-summary { cursor: pointer; color: var(--ink) }
+.notice { margin: 8px 0; color: var(--muted) }
 pre { font: 13px/1.65 ui-monospace, monospace; margin: 8px 0 }
 dialog { color: inherit; border: none; padding: 0; border-radius: 20px; width: min(590px, 94vw); box-shadow: 0 18px 60px #1b123023 }
 dialog::backdrop { background: #1b153446; backdrop-filter: blur(3px) }

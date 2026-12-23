@@ -1,25 +1,29 @@
 from typing import AsyncIterator
 
-from agent_core import Event, run_demo
-from agent_tools import read_example
+from llm_gateway.deepseek import DeepSeekError, stream_deepseek
 
+from ..core.config import DeepSeekSettings
 from ..schemas.chat import ChatEvent, ChatResponse
 
 
-async def _demo_events(prompt: str) -> AsyncIterator[Event]:
+async def chat_events(message: str) -> AsyncIterator[ChatEvent]:
+    settings = DeepSeekSettings()
+    if not settings.api_key:
+        yield ChatEvent(type="error", text="请在 apps/api/.env 中配置 DEEPSEEK_API_KEY 并重启服务。")
+        return
+
     try:
-        async for event in run_demo(prompt, read_example=read_example):
-            yield event
-    except (OSError, ValueError):
-        yield "error", "无法读取示例，请检查项目根目录的 hello.py。"
+        async for text in stream_deepseek(
+            message, api_key=settings.api_key, base_url=settings.base_url, model=settings.model
+        ):
+            yield ChatEvent(type="delta", text=text)
+    except DeepSeekError as exc:
+        yield ChatEvent(type="error", text=str(exc))
+        return
+    yield ChatEvent(type="done", text="")
 
 
-async def chat_events(prompt: str) -> AsyncIterator[ChatEvent]:
-    async for kind, text in _demo_events(prompt):
-        yield ChatEvent.model_validate({"type": kind, "text": text})
-
-
-async def complete_chat(prompt: str) -> ChatResponse:
-    events = [event async for event in chat_events(prompt)]
+async def complete_chat(stream: AsyncIterator[ChatEvent]) -> ChatResponse:
+    events = [event async for event in stream]
     reply = "".join(event.text for event in events if event.type == "delta")
     return ChatResponse(reply=reply, events=events)
