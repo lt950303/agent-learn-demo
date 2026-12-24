@@ -48,6 +48,8 @@ python3 -m venv .venv
 
 工作区内的 Python 包均以可编辑方式安装。新增依赖时，修改所属成员的 `pyproject.toml`，运行 `.venv/bin/python -m uv lock`，再执行上面的导出和安装两条命令。将 `uv.lock` 与项目配置一起提交。
 
+用 VS Code 打开仓库根目录时，Pylance 和 Pyright 通过 `typings/llm_gateway` 符号链接读取同一份网关源码。请保留这个链接，避免出现 `reportMissingImports`。
+
 前端使用独立的 `package-lock.json`。建议用 Node.js 24 和 npm 安装依赖。
 
 ```sh
