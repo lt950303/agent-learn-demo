@@ -2,6 +2,12 @@
 
 一个用 Python 学习 Coding Agent 的项目。React + TypeScript 负责对话界面，Vite 负责开发和构建。FastAPI 通过 LLM Gateway 调用 DeepSeek 或 OpenAI，并通过 SSE 把回复逐段发给浏览器。
 
+**大模型网关文档**
+
+- [架构设计](docs/04-大模型网关架构设计.md)
+- [错误处理场景](docs/05-大模型网关错误处理场景.md)
+- [功能截图](docs/06-大模型网关功能截图.md)
+
 ## 本地开发
 
 所有命令均在仓库根目录执行。先完成下方的[首次安装](#首次安装)。如果还没有 `apps/api/.env`，复制 [apps/api/.env.example](apps/api/.env.example) 为 `apps/api/.env`，填写 `DEEPSEEK_API_KEY`。该文件已被 Git 忽略。
