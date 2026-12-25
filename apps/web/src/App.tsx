@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { EventLog, Messages } from './Conversation'
-import { useChat } from './useChat'
+import { ModelPicker } from './ModelPicker'
+import { useChat, type ChatModel } from './useChat'
 import agent from './assets/agent.svg'
 import logo from './assets/logo.svg'
 
@@ -22,6 +23,7 @@ const examples = [
 export default function App() {
   const { turns, online, running, ask, stop, reset } = useChat()
   const [draft, setDraft] = useState('')
+  const [target, setTarget] = useState<ChatModel | null>(null)
   const [stream, setStream] = useState(true)
   const [showLog, setShowLog] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -34,9 +36,9 @@ export default function App() {
   }, [draft])
 
   function send(prompt: string) {
-    if (running || !prompt.trim()) return
+    if (!target || running || !prompt.trim()) return
     setDraft('')
-    ask(prompt.trim(), stream)
+    ask(prompt.trim(), stream, target)
   }
 
   function newChat() {
@@ -66,7 +68,7 @@ export default function App() {
         {chatting ? <Messages turns={turns} /> : (
           <section id="welcome">
             <img src={agent} alt="" width="216" height="139" />
-            <h1>你好，我是 <span>DeepSeek</span></h1>
+            <h1>你好，我是 <span>{target?.name ?? 'Agent Lab'}</span></h1>
             <p>我可以帮你写代码、解释概念、梳理思路。</p>
           </section>
         )}
@@ -88,14 +90,7 @@ export default function App() {
             }}
           />
           <div className="toolbar">
-            <span className="model">
-              <svg viewBox="0 0 24 24">
-                <rect x="5" y="5" width="14" height="14" rx="3" />
-                <path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3" />
-                <rect x="9" y="9" width="6" height="6" rx="1" />
-              </svg>
-              DeepSeek
-            </span>
+            <ModelPicker value={target} onChange={setTarget} disabled={running} />
             <label>
               <input
                 type="checkbox" role="switch" checked={stream} disabled={running}
@@ -104,7 +99,7 @@ export default function App() {
               流式输出
             </label>
             <button
-              id="send" type="submit" disabled={!running && !draft.trim()} className={running ? 'stop' : ''}
+              id="send" type="submit" disabled={!running && (!target || !draft.trim())} className={running ? 'stop' : ''}
               aria-label={running ? '停止生成' : '发送'} title={running ? '停止生成' : '发送 (Enter)'}
             >
               <svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7" /></svg>
@@ -115,7 +110,7 @@ export default function App() {
         {!chatting && (
           <section id="examples" aria-label="示例问题">
             {examples.map(({ title, prompt, color, path }) => (
-              <button key={title} onClick={() => send(prompt)}>
+              <button key={title} disabled={!target || running} onClick={() => send(prompt)}>
                 <span className={`icon ${color}`}><svg viewBox="0 0 24 24"><path d={path} /></svg></span>
                 <strong>{title}</strong>
                 <span className="question">{prompt}</span>
@@ -127,7 +122,7 @@ export default function App() {
 
       <footer>
         <svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5ZM9 12l2 2 4-4" /></svg>
-        每次只向 DeepSeek 发送当前消息
+        每次只向所选模型发送当前消息
       </footer>
       {showLog && <EventLog turns={turns} onClose={() => setShowLog(false)} />}
     </div>

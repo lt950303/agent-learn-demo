@@ -94,7 +94,6 @@ class ChatTests(TestCase):
         for failure in (
             "invalid JSON",
             '{"error":{"message":"test-secret"}}',
-            '{"choices":[{"delta":{},"finish_reason":"length"}]}',
         ):
             with self.subTest(failure=failure):
                 data = chunk(content="开始") + f"data: {failure}\n\ndata: [DONE]\n\n"
@@ -102,23 +101,58 @@ class ChatTests(TestCase):
                 events = self.stream()
                 self.assertEqual([e["type"] for e in events], ["delta", "error"])
                 self.assertNotIn("test-secret", events[-1]["text"])
+                self.assertEqual(events[-1]["stop_reason"], "error")
+                self.assertIn(events[-1]["code"], ("invalid_upstream_response", "upstream_error"))
+
+    def test_length_preserves_text_and_has_its_own_terminal_reason(self):
+        data = chunk(content="开始") + 'data: {"choices":[{"delta":{},"finish_reason":"length"}]}\n\ndata: [DONE]\n\n'
+        self.send.return_value = httpx.Response(200, headers=SSE_HEADERS, text=data)
+        self.assertEqual(self.stream(), [
+            {"type": "delta", "text": "开始"},
+            {"type": "done", "text": "", "stop_reason": "length"},
+        ])
+
+    def assert_preflight_error(self, status, code):
+        response = self.client.post("/chat", json={"message": "你好"})
+        self.assertEqual(response.status_code, status)
+        self.assertEqual(response.headers["content-type"], "application/json")
+        self.assertEqual(response.json()["code"], code)
+        self.assertEqual(response.json()["request_id"], response.headers["x-request-id"])
+        self.assertNotIn("test-secret", response.text)
 
     def test_timeout_is_an_error(self):
         self.send.side_effect = httpx.ReadTimeout("test-secret")
-        events = self.stream()
-        self.assertEqual([e["type"] for e in events], ["error"])
-        self.assertNotIn("test-secret", events[0]["text"])
+        self.assert_preflight_error(504, "first_output_timeout")
+        self.send.assert_awaited_once()
 
     def test_upstream_error_is_sanitized(self):
         self.send.return_value = httpx.Response(401, json={"error": {"message": "test-secret"}})
-        events = self.stream()
-        self.assertEqual([e["type"] for e in events], ["error"])
-        self.assertNotIn("test-secret", events[0]["text"])
+        self.assert_preflight_error(502, "upstream_auth_failed")
 
     def test_missing_key_skips_upstream(self):
         os.environ["DEEPSEEK_API_KEY"] = ""
-        self.assertEqual([e["type"] for e in self.stream()], ["error"])
+        self.assert_preflight_error(500, "configuration_error")
         self.send.assert_not_awaited()
+
+    def test_preflight_can_retry_but_never_replays_visible_text(self):
+        self.send.side_effect = [
+            httpx.Response(503, headers={"Retry-After": "0"}),
+            httpx.Response(200, headers=SSE_HEADERS, text=chunk(content="部分回复")),
+        ]
+        events = self.stream()
+        self.assertEqual(self.send.await_count, 2)
+        self.assertEqual([event["type"] for event in events], ["delta", "error"])
+        self.assertEqual(events[-1]["code"], "stream_interrupted")
+
+    def test_limit_and_billing_have_different_statuses(self):
+        self.send.return_value = httpx.Response(429, json={"error": {"code": "insufficient_quota"}})
+        self.assert_preflight_error(502, "upstream_quota_exhausted")
+        self.send.return_value = httpx.Response(429, headers={"Retry-After": "90"})
+        response = self.client.post("/chat", json={"message": "你好"})
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.json()["code"], "upstream_rate_limited")
+        self.assertEqual(response.headers["retry-after"], "90")
+        self.assertEqual(self.send.await_count, 2)
 
     def test_invalid_request_skips_upstream(self):
         for payload in (
@@ -128,4 +162,10 @@ class ChatTests(TestCase):
         ):
             response = self.client.post("/chat", json=payload)
             self.assertEqual(response.status_code, 422)
+            self.assertEqual(response.json()["code"], "invalid_request")
+        for field, expected in (("tools", "unsupported_feature"), ("api_key", "invalid_request")):
+            response = self.client.post("/chat", json={"message": "问好", field: "test-secret"})
+            self.assertEqual(response.status_code, 422)
+            self.assertEqual(response.json()["code"], expected)
+            self.assertNotIn("test-secret", response.text)
         self.send.assert_not_awaited()

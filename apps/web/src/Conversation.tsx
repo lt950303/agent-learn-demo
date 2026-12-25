@@ -1,16 +1,25 @@
 import { Fragment, useLayoutEffect, useRef } from 'react'
 import type { Turn } from './useChat'
 
-function Reply({ events }: Pick<Turn, 'events'>) {
+type DisplayEvent = Turn['events'][number]
+
+function replyNotice(event?: DisplayEvent) {
+  if (event?.type === 'error' || event?.type === 'cancel') return event.text
+  if (event?.type !== 'done') return
+  if (event.stop_reason === 'length') return '已达到输出长度上限，回复已截断。'
+  if (event.stop_reason === 'toolUse') return '模型请求调用工具，当前对话未执行该工具。'
+}
+
+function Reply({ target, events }: Pick<Turn, 'target' | 'events'>) {
   const answer = events.filter(event => event.type === 'delta').map(event => event.text).join('')
-  const notice = events.find(event => event.type === 'error' || event.type === 'cancel')
+  const notice = replyNotice(events.at(-1))
 
   return (
     <article>
-      <strong>DeepSeek</strong>
+      <strong>{target.name}</strong> <span className="reply-model">{target.model}</span>
       {events.length === 0 && <p className="notice">正在生成…</p>}
       {answer && <p className="answer">{answer}</p>}
-      {notice && <p className="notice">{notice.text}</p>}
+      {notice && <p className="notice">{notice}</p>}
     </article>
   )
 }
@@ -35,10 +44,10 @@ export function Messages({ turns }: { turns: Turn[] }) {
         follow.current = node.scrollHeight - node.clientHeight - node.scrollTop < 60
       }}
     >
-      {turns.map(({ prompt, events }, index) => (
+      {turns.map(({ prompt, target, events }, index) => (
         <Fragment key={index}>
           <div className="user">{prompt}</div>
-          <Reply events={events} />
+          <Reply target={target} events={events} />
         </Fragment>
       ))}
     </div>
@@ -47,6 +56,12 @@ export function Messages({ turns }: { turns: Turn[] }) {
 
 const labels = {
   delta: '回复片段', done: '回复完成', error: '运行失败', cancel: '已停止',
+  aborted: '已停止', length: '回复已截断', toolUse: '工具未执行',
+}
+
+function eventLabel(event: DisplayEvent) {
+  const reason = event.type === 'done' || event.type === 'error' ? event.stop_reason : undefined
+  return labels[reason ?? event.type]
 }
 
 export function EventLog({ turns, onClose }: { turns: Turn[]; onClose: () => void }) {
@@ -67,13 +82,18 @@ export function EventLog({ turns, onClose }: { turns: Turn[]; onClose: () => voi
         </button>
       </div>
       <ol id="events" ref={list}>
-        {turns.map(({ prompt, events }, index) => (
+        {turns.map(({ prompt, target, events }, index) => (
           <Fragment key={index}>
-            <li>用户提问 · message<pre>{prompt}</pre></li>
-            {events.map(({ type, text }, eventIndex) => (
+            <li>用户提问 · {target.name} / {target.model}<pre>{prompt}</pre></li>
+            {events.map((event, eventIndex) => (
               <li key={eventIndex}>
-                {labels[type]} · {type}
-                {text && <pre>{text}</pre>}
+                {eventLabel(event)} · {event.type}
+                {event.text && <pre>{event.text}</pre>}
+                {event.type === 'error' && <>
+                  {event.code && <pre>错误码 · {event.code}</pre>}
+                  {event.request_id && <pre>请求 ID · {event.request_id}</pre>}
+                  {event.retry_after != null && <pre>建议等待 {event.retry_after} 秒后重试</pre>}
+                </>}
               </li>
             ))}
           </Fragment>

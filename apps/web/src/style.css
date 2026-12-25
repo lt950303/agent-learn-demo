@@ -13,15 +13,15 @@ body { margin: 0 }
   background: radial-gradient(ellipse at 53% 39%, #f1efff, transparent 53%),
               linear-gradient(115deg, #fafbff, #fdfcff 54%, #f8faff) fixed;
 }
-button, textarea, input { font: inherit; color: inherit }
+button, textarea, input, select { font: inherit; color: inherit }
 button {
   display: inline-flex; gap: 8px; align-items: center; justify-content: center;
   border: none; background: none; cursor: pointer; padding: 0;
   transition: background .18s, box-shadow .18s, transform .18s, border-color .18s;
 }
-button:focus-visible, input:focus-visible { outline: 3px solid #ad9dff; outline-offset: 3px }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #ad9dff; outline-offset: 3px }
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8 }
-header, .brand, nav, #status, .toolbar, .model, label, footer, .dialog-heading { display: flex; align-items: center }
+header, .brand, nav, #status, .toolbar, .model-picker, label, footer, .dialog-heading { display: flex; align-items: center }
 header {
   min-height: 72px; padding: 0 clamp(20px, 3.4vw, 64px);
   justify-content: space-between; border-bottom: 1px solid var(--line); background: #ffffffeb;
@@ -59,9 +59,26 @@ textarea {
 }
 textarea::placeholder { color: #989aab }
 .toolbar { margin-top: 11px; gap: 17px; font-size: 13px; color: #65677e }
-.model, label { gap: 8px }
-.model { color: #6656be; font-weight: 500 }
-.model::after { content: ""; height: 15px; margin-left: 9px; border-right: 1px solid var(--line) }
+.toolbar label, #send { flex-shrink: 0; gap: 8px }
+.model-picker { min-width: 0; gap: 3px; color: #6656be; font-weight: 500 }
+.model-picker > svg { flex-shrink: 0 }
+.model-picker::after { content: ""; height: 15px; margin-left: 10px; border-right: 1px solid var(--line) }
+.picker-field { position: relative; min-width: 0 }
+.picker-field:last-child { flex-shrink: 3 }
+.picker-field::after {
+  content: ""; position: absolute; top: calc(50% - 5px); right: 9px;
+  width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg); pointer-events: none;
+}
+.picker-field select {
+  appearance: none; max-width: 100%; text-overflow: ellipsis; cursor: pointer;
+  padding: 6px 23px 6px 7px; border: none; border-radius: 8px; background: transparent;
+}
+.picker-field select:enabled:hover { background: #f3f1ff }
+.picker-field select:disabled, #examples button:disabled { opacity: .65; cursor: default }
+.picker-separator { color: #bcb9d0 }
+.picker-status { display: inline-flex; align-items: center; gap: 8px }
+.picker-status button { color: var(--ink); font-weight: 600; padding: 5px 0 }
 label, input { cursor: pointer }
 input {
   appearance: none; margin: 0; padding: 3px; width: 30px; background: #bec0cf;
@@ -83,7 +100,7 @@ input:checked::before { transform: translateX(12px) }
   text-align: left; padding: 18px 19px; border-radius: 17px; border: 1px solid var(--line);
   background: #ffffffd6; box-shadow: 0 2px 5px #3b327204;
 }
-#examples button:hover { transform: translateY(-2px); border-color: #c4b9f8; box-shadow: 0 6px 18px #55469b0d }
+#examples button:enabled:hover { transform: translateY(-2px); border-color: #c4b9f8; box-shadow: 0 6px 18px #55469b0d }
 #examples button::after { grid-area: 1 / 3; content: "↗"; color: #a3a3b6; font: 19px Arial, sans-serif }
 .icon { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 10px }
 .icon svg { width: 20px; height: 20px; stroke-width: 2 }
@@ -104,6 +121,7 @@ footer svg { width: 15px; height: 15px }
 article { margin-bottom: 30px; padding-left: 46px }
 article::before { content: ""; float: left; width: 34px; height: 34px; margin-left: -46px; background: url(./assets/logo.svg) center / contain no-repeat }
 article strong { line-height: 34px }
+.reply-model { margin-left: 5px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere }
 .answer { margin: 8px 0; line-height: 1.9; font-size: 16px }
 .notice { margin: 8px 0; color: var(--muted) }
 pre { font: 13px/1.65 ui-monospace, monospace; margin: 8px 0 }
@@ -113,7 +131,7 @@ dialog::backdrop { background: #1b153446; backdrop-filter: blur(3px) }
 h2 { font-size: 18px; margin: 0 }
 #events { max-height: 65vh; overflow-y: auto; list-style: none; margin: 0; padding: 8px 24px }
 #events:empty::before { content: "发送问题后，这里会显示每一步的事件和内容。"; display: block; padding: 36px 0; text-align: center; color: var(--muted) }
-li { padding: 10px 0; font-size: 13px; color: var(--ink); font-weight: 600 }
+li { padding: 10px 0; font-size: 13px; color: var(--ink); font-weight: 600; overflow-wrap: anywhere }
 li + li { border-top: 1px solid var(--line) }
 li pre { color: #414354; font-weight: normal; margin-bottom: 0 }
 
@@ -130,13 +148,18 @@ li pre { color: #414354; font-weight: normal; margin-bottom: 0 }
   #welcome p { font-size: 14px; margin-top: 8px; text-wrap: balance }
   #composer { padding: 15px; border-radius: 18px }
   .toolbar { gap: 10px; font-size: 12px; margin-top: 6px }
-  .model::after { margin-left: 2px }
+  .model-picker::after { margin-left: 2px }
   #send { width: 37px; height: 37px; border-radius: 12px }
   #examples { grid-template-columns: 1fr; margin-top: 14px; gap: 9px }
   #examples button { padding: 12px 14px; border-radius: 14px }
   #examples strong { display: none }
   .question { grid-area: 1 / 2; color: #434357 }
   footer { padding: 10px 0 16px }
+}
+@media (max-width: 540px) {
+  .toolbar { flex-wrap: wrap; row-gap: 5px }
+  .model-picker, .picker-status { width: 100% }
+  .model-picker::after { display: none }
 }
 @media (max-height: 720px) and (min-width: 701px) {
   main { padding: 16px 0 }

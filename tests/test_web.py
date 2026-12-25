@@ -29,6 +29,9 @@ class WebTests(TestCase):
         self.assertEqual(
             content["application/json"]["schema"]["$ref"], "#/components/schemas/ChatResponse"
         )
+        for status in ("422", "429", "502", "504"):
+            error = paths["/chat"]["post"]["responses"][status]["content"]["application/json"]
+            self.assertEqual(error["schema"]["$ref"], "#/components/schemas/ChatFailure")
 
     def test_playground_assets(self):
         page = self.client.get("/")

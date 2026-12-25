@@ -52,7 +52,36 @@ pi 的 [内容块](/Users/leiting/code-repo/pi-main/packages/ai/src/types.ts#L45
 
 建议 Python 内部用只读数据类表达配置和事件，用带类型标签的联合类型区分不同消息和事件。协议字段的校验放在边界。每次尝试的可变状态只由自己的聚合器维护，禁止让并发请求共享正在生成的消息。
 
-## 3. Model、Provider、Adapter 如何协作
+## 3. Provider、Model、Adapter 如何协作
+
+### 当前实现 · 先选服务商，再选模型
+
+调用方只需提供服务商 ID 和该服务商下的模型 ID 就能指定路由。以 `deepseek / deepseek-v4-flash` 为例，实际调用依次经过三步。
+
+1. [create_provider](../packages/llm-gateway/src/providers.py) 查找并调用 `deepseek_provider` 工厂函数，组装地址、凭证、模型目录和可用的适配器。pi 也用 [deepseekProvider](/Users/leiting/code-repo/pi-main/packages/ai/src/providers/deepseek.ts#L6) 创建 Provider 对象。
+2. [Provider.get_model](../packages/llm-gateway/src/provider.py) 只在当前服务商下找 `deepseek-v4-flash`。和 [pi 的 Model](/Users/leiting/code-repo/pi-main/packages/ai/src/types.ts#L879) 一样，模型描述包含协议标识。本例的 `model.api` 是 `openai-completions`。
+3. `Provider.events` 创建事件流，[执行器](../packages/llm-gateway/src/executor.py)通过 `provider.adapters[model.api]` 选择 [ChatCompletionsAdapter](../packages/llm-gateway/src/adapters.py)，由它编码请求和解析回复。替换为 Responses 实现时，调用方仍按相同方式接收文本。
+
+**策略模式体现在哪里？** `Model` 提供选择依据，执行行为由实现统一 `stream` 接口的对象提供。对 Provider 来说，这些对象是可替换的策略。对不同的厂商协议来说，它们承担适配器的职责。pi 的 [createProvider](/Users/leiting/code-repo/pi-main/packages/ai/src/models.ts#L1148) 既支持绑定单一实现，也支持[按 model.api 分发](/Users/leiting/code-repo/pi-main/packages/ai/src/models.ts#L1195)。Python 版统一走查表路径。
+
+可从[离线测试](../tests/test_provider.py)验证两个边界。同一服务商的模型 A、B 可以分别命中两个适配器。不同服务商即使都注册了名为 `shared` 的模型，也只会在各自目录中查找。模型或服务商拼错时，网关在发送请求前返回错误。
+
+### 当前实现 · 同一服务商的不同模型使用不同协议
+
+在[离线示例](../README.md#同一服务商按模型切换协议)中，[deepseek_provider](../packages/llm-gateway/src/providers.py) 为两个模型提供相同的地址和凭证。[Flash](https://api-docs.deepseek.com/zh-cn/api/create-chat-completion/) 通过 Chat Completions 发送 `messages` 和 `thinking.type=disabled`，[V4 Pro](https://api-docs.deepseek.com/api/create-response/) 通过 Responses 发送 `input` 和 `reasoning.effort=none`。两个适配器都向上游请求流式文本，客户端选择一次性返回时，服务层聚合这条流。
+
+### pi 如何接入聚合服务商
+
+聚合服务商可以提供多家厂商的模型。pi 在[内置服务商列表](/Users/leiting/code-repo/pi-main/packages/ai/src/providers/all.ts#L135)中分别注册 OpenRouter 和 GitHub Copilot。选中 OpenRouter 时，pi 使用 OpenRouter 的凭证，在它的目录中查找完整模型 ID，例如 `openai/gpt-5.4`。前缀 `openai/` 是该 ID 的一部分，请求仍然发给 OpenRouter。
+
+- [OpenRouter 的目录生成规则](/Users/leiting/code-repo/pi-main/packages/ai/catalog/sources/openrouter.ts#L73)将 `anthropic/` 或 `~anthropic/` 开头且不以 `:batch` 结尾的聊天模型分配给 Messages，其余走 Chat Completions。[OpenRouter Provider](/Users/leiting/code-repo/pi-main/packages/ai/src/providers/openrouter.ts#L32) 注册这两种聊天实现。
+- [GitHub Copilot 的规则](/Users/leiting/code-repo/pi-main/packages/ai/catalog/providers/github-copilot.ts#L58)将匹配的 Claude 4、5 系列分配给 Messages，将 GPT 等模型分配给 Responses，其他聊天模型使用 Chat Completions。[GitHub Copilot Provider](/Users/leiting/code-repo/pi-main/packages/ai/src/providers/github-copilot.ts#L65) 注册三种聊天实现。
+
+这两家服务商在生成目录时分别决定 `model.api`，运行时共用[按协议查表的逻辑](/Users/leiting/code-repo/pi-main/packages/ai/src/models.ts#L1195)。本项目当前只注册 DeepSeek 和 OpenAI。
+
+### 后续设计 · 同一模型有多条候选协议
+
+下表和后面的别名、按能力选择协议是后续目标。当前每个模型只绑定一个协议，HTTP 入口为 `/chat`。
 
 | 概念 | 回答的问题 | Python 设计 |
 | --- | --- | --- |
@@ -76,7 +105,7 @@ pi 的 [内容块](/Users/leiting/code-repo/pi-main/packages/ai/src/types.ts#L45
 | Responses | `ds-fast` | DeepSeek Responses | Responses |
 | Messages | `ds-fast` | DeepSeek Messages | Messages |
 
-1. 先按模型名查表，得到唯一的服务商和真实模型 ID。未知模型返回 404。
+1. 入口若使用公开别名，先将其展开为服务商 ID 和该服务商下的模型 ID。先选服务商，再在其目录中查找模型。未知别名返回 404。
 2. 在该模型的候选协议中筛选能力。例如请求要求 JSON Schema，而目录中只有 Responses 路由通过了该能力的验证，即使入口是 Messages，也选择 Responses。
 3. 多条合格路径优先匹配入口协议。进程内调用使用配置的默认优先级。所有路径都不合格时返回 400，指出不支持的字段，避免静默丢弃约束。
 4. 本次请求固定模型、协议、模板版本和限流键。重试不会更换模型。客户端只提交网关凭证，出站鉴权只使用服务端配置。
@@ -197,6 +226,28 @@ pi 的 [first_chunk](/Users/leiting/code-repo/pi-main/packages/ai/src/telemetry.
 | 总延迟 | 网关收到请求到交付结束、失败或取消 | 1,900 毫秒 |
 
 ## 8. 统一错误、重试与按模型限流
+
+### 当前文本接口的实现
+
+[错误分类](../packages/llm-gateway/src/errors.py)结合厂商错误码、错误类型、HTTP 状态和少量特征短语。上游原文仅用于分类，对外返回预设安全文案。每个 HTTP 错误最多收集 8 KiB 供解析。公开文案之外，Python 调用方还能读取 `source`、`upstream_status`、`upstream_code`、`transient`、`safe_to_replay` 和 `retry_after` 等信息。
+
+| 场景 | 当前行为 |
+| --- | --- |
+| 上游 429 | 识别 `insufficient_quota` 等额度错误，停止重试。临时限流按剩余时间和重试次数处理 |
+| 连接失败和过载 | 建连超时、可恢复的连接故障、临时 429、503、529 可重试。TLS 证书失败、写入或读取超时、普通 500、流内错误和已开始生成的请求不自动重放 |
+| 协议结束 | Chat Completions 要求 `[DONE]`，兼容只发正文和 `[DONE]` 的服务。Responses 检查终态和嵌套状态。Messages 检查 `stop_reason` 和 `message_stop` |
+| 输出上限 | `length`、`incomplete.max_output_tokens`、`max_tokens` 统一映射到 `length`。截断保留正文，上层可决定是否续写 |
+| 拒答或过滤 | Responses 的拒答增量作为文本交付。Messages 的 `refusal` 和显式内容过滤分别标记为 `refusal` 和 `content_filtered` |
+| 上下文 | 显式超窗为 `context_overflow`，请求体过大为 `request_too_large`。手工配置 `Model.context_window` 且有用量时，结果还会提示输入超窗或窗口几乎占满且零输出的截断。内置模型未预填窗口大小 |
+| 工具和输出校验 | 适配器检查工具参数是否完整、能否解析为 JSON 对象。Python 可传 `validate_output` 同步函数检查正常结束的完整文本，返回假值或抛出 `ValueError` 时得到 `invalid_output`。工具声明、执行和自动续写仍由后续阶段处理 |
+
+[默认策略](../packages/llm-gateway/src/limits.py)对每个服务商与模型组合设置容量 120、每分钟补充 120 次的令牌桶和 8 个并发名额。建连时限 10 秒，首段有效输出和连续空闲时限各 60 秒，总时限 180 秒。[重试](../packages/llm-gateway/src/retry.py)最多 3 次，优先使用 `retry-after-ms` 或 `Retry-After`，单次等待超过 60 秒或达到剩余预算时直接结束。默认退避基数为 0.5 秒，每次翻倍并乘以 0.75 到 1 之间的随机系数。上游 `x-should-retry: false` 禁止重放。
+
+Python 需要自定义策略时，可在应用启动时创建 `Executor(ExecutionPolicy(max_retries=1, max_concurrency=4))`，在多次 `provider.events(..., executor=executor)` 调用之间复用。每个执行器独立计数。请求结果与各次尝试记录保存在 `stream.result()` 的返回值中，[执行器](../packages/llm-gateway/src/executor.py)同时通过 INFO 日志输出耗时、用量和错误码等诊断信息。
+
+### 规划中的多协议 HTTP 入口
+
+下表适用于后续的 Responses 和 Messages 入口。现有 [`/chat`](../README.md#聊天接口) 对本地服务商或模型选错保留 HTTP 400，参数校验失败保留 422。上游配置缺失对应 500，临时限流对应 429，超时对应 504。
 
 统一错误保存错误码、来源、可公开说明、请求 ID 和是否属于临时故障。Python 调用方读取同一套错误信息，HTTP 入口转换为各自协议要求的错误体。下表的 HTTP 状态适用于响应尚未提交时。
 

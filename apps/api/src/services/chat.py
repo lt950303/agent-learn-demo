@@ -1,29 +1,34 @@
-from typing import AsyncIterator
+"""Map gateway events once for both SSE and aggregated JSON clients."""
 
-from llm_gateway.deepseek import DeepSeekError, stream_deepseek
+from llm_gateway import EventStream, GatewayEvent, StopReason
 
-from ..core.config import DeepSeekSettings
-from ..schemas.chat import ChatEvent, ChatResponse
-
-
-async def chat_events(message: str) -> AsyncIterator[ChatEvent]:
-    settings = DeepSeekSettings()
-    if not settings.api_key:
-        yield ChatEvent(type="error", text="请在 apps/api/.env 中配置 DEEPSEEK_API_KEY 并重启服务。")
-        return
-
-    try:
-        async for text in stream_deepseek(
-            message, api_key=settings.api_key, base_url=settings.base_url, model=settings.model
-        ):
-            yield ChatEvent(type="delta", text=text)
-    except DeepSeekError as exc:
-        yield ChatEvent(type="error", text=str(exc))
-        return
-    yield ChatEvent(type="done", text="")
+from ..core.config import get_provider
+from ..schemas.chat import ChatEvent, ChatRequest, ChatResponse
 
 
-async def complete_chat(stream: AsyncIterator[ChatEvent]) -> ChatResponse:
-    events = [event async for event in stream]
-    reply = "".join(event.text for event in events if event.type == "delta")
-    return ChatResponse(reply=reply, events=events)
+def chat_events(request: ChatRequest) -> EventStream:
+    provider = get_provider(request.provider)
+    return provider.events(request.message, model_id=request.model)
+
+
+def chat_event(event: GatewayEvent) -> ChatEvent:
+    if event.error:
+        error = event.error
+        return ChatEvent(
+            type="error", text=str(error), code=error.code, request_id=error.request_id,
+            retry_after=error.retry_after, stop_reason=event.stop_reason,
+        )
+    # Keep the original delta and normal done frames compact.
+    reason = None if event.stop_reason == StopReason.STOP else event.stop_reason
+    return ChatEvent(type=event.type, text=event.text, stop_reason=reason)
+
+
+async def complete_chat(stream: EventStream) -> ChatResponse:
+    events = [chat_event(event) async for event in stream]
+    result = await stream.result()
+    return ChatResponse(
+        reply=result.text, events=events, request_id=result.request_id, stop_reason=result.stop_reason,
+        code=result.error.code if result.error else None,
+        detail=str(result.error) if result.error else None,
+        retry_after=result.error.retry_after if result.error else None,
+    )

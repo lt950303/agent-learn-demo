@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { checkHealth, requestChat, type ChatEvent } from './api'
+import { checkHealth, requestChat, type ChatEvent, type ModelSelection } from './api'
 
 type DisplayEvent = ChatEvent | { type: 'cancel'; text: string }
-export type Turn = { prompt: string; events: DisplayEvent[] }
+export type ChatModel = ModelSelection & { name: string }
+export type Turn = { prompt: string; target: ChatModel; events: DisplayEvent[] }
 
 export function useChat() {
   const [turns, setTurns] = useState<Turn[]>([])
@@ -30,22 +31,22 @@ export function useChat() {
     }
   }, [])
 
-  async function ask(prompt: string, stream: boolean) {
+  async function ask(prompt: string, stream: boolean, target: ChatModel) {
     if (!prompt || current.current) return
     const request = new AbortController()
     current.current = request
     setRunning(true)
-    setTurns([...turns, { prompt, events: [] }])
+    setTurns([...turns, { prompt, target, events: [] }])
 
     // A reset can start another request while the previous reader is closing.
     let events: DisplayEvent[] = []
     function record(event: DisplayEvent) {
       events = [...events, event]
-      setTurns([...turns, { prompt, events }])
+      setTurns([...turns, { prompt, target, events }])
     }
 
     try {
-      for await (const event of requestChat(prompt, stream, request.signal)) {
+      for await (const event of requestChat(prompt, stream, request.signal, target)) {
         if (current.current !== request) return
         setOnline(true)
         record(event)
